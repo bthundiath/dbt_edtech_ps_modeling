@@ -1,0 +1,39 @@
+name: 'dbt_edtech_ps_modeling'
+version: '1.0.0'
+config-version: 2
+
+profile: 'dbt_edtech_ps_modeling'
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+seeds:
+  dbt_edtech_ps_modeling:
+    +schema: pluralsight_raw
+    raw_accounts:
+      +alias: accounts
+    raw_subscriptions:
+      +alias: subscriptions
+    raw_learning_events:
+      +alias: learning_events
+    raw_learners:
+      +alias: learners
+    raw_content:
+      +alias: content
+    raw_assessment_attempts:
+      +alias: assessment_attempts
+
+models:
+  dbt_edtech_ps_modeling:
+    staging:
+      +materialized: view
+    intermediate:
+      +materialized: view
+    marts:
+      +materialized: table

@@ -1,0 +1,9 @@
+acct_id,acct_name,business_unit_cd,industry_desc,account_tier_cd,seats_licensed_ct,source_updated_at,_loaded_at
+1001,Acme University,Higher Ed,Education,Starter,50,2025-01-01 08:00:00,2026-07-23 05:00:00
+1001,Acme University,Higher Ed,Education,Professional,75,2025-04-15 09:30:00,2026-07-23 05:00:00
+1002,Beta Corp,Enterprise Tech,Technology,Professional,200,2025-02-01 08:00:00,2026-07-23 05:00:00
+1002,Beta Corp,Enterprise Tech,Technology,Enterprise,500,2025-06-01 08:00:00,2026-07-23 05:00:00
+1003,Gamma College,Higher Ed,Education,Starter,30,2025-03-01 08:00:00,2026-07-23 05:00:00
+1004,Delta Inc,SMB,Retail,Starter,20,2025-01-15 08:00:00,2026-07-23 05:00:00
+1004,Delta Inc,Mid-Market,Retail,Starter,20,2025-05-01 08:00:00,2026-07-23 05:00:00
+1004,Delta Inc,Mid-Market,Retail,Professional,60,2025-08-01 08:00:00,2026-07-23 05:00:00

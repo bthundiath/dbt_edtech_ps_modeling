@@ -1,0 +1,20 @@
+learner_id,acct_id,role_title_cd,team_desc,learner_status_cd,source_updated_at,_loaded_at
+L1001,1001,Cloud Engineer,Platform Infrastructure,Active,2025-01-01 08:00:00,2026-07-23 05:00:00
+L1002,1001,Instructional Designer,L&D,Active,2025-01-01 08:00:00,2026-07-23 05:00:00
+L1002,1002,Instructional Designer,L&D,Active,2025-11-01 08:00:00,2026-07-23 05:00:00
+L1003,1001,Data Analyst,Merchandising Analytics,Active,2025-01-01 08:00:00,2026-07-23 05:00:00
+L1004,1001,Platform Engineer,Platform Infrastructure,Active,2025-01-01 08:00:00,2026-07-23 05:00:00
+L1005,1001,QA Engineer,Platform Infrastructure,Active,2025-01-01 08:00:00,2026-07-23 05:00:00
+L2001,1002,Security Analyst,IT Security,Active,2025-02-01 08:00:00,2026-07-23 05:00:00
+L2002,1002,Security Analyst,IT Security,Active,2025-02-01 08:00:00,2026-07-23 05:00:00
+L2003,1002,Cloud Architect,Cloud Platform,Active,2025-02-01 08:00:00,2026-07-23 05:00:00
+L2004,1002,Security Analyst,IT Security,Active,2025-02-01 08:00:00,2026-07-23 05:00:00
+L2005,1002,Data Engineer,Data Platform,Active,2025-02-01 08:00:00,2026-07-23 05:00:00
+L2006,1002,Security Analyst,IT Security,Inactive,2025-02-01 08:00:00,2026-07-23 05:00:00
+L3001,1003,Instructor,Academic Affairs,Active,2025-03-01 08:00:00,2026-07-23 05:00:00
+L3002,1003,Data Analyst,Institutional Research,Active,2025-03-01 08:00:00,2026-07-23 05:00:00
+L3003,1003,Administrator,Academic Affairs,Active,2025-03-01 08:00:00,2026-07-23 05:00:00
+L4001,1004,Retail Analyst,Merchandising,Active,2025-01-15 08:00:00,2026-07-23 05:00:00
+L4002,1004,Store Ops Manager,Retail Operations,Active,2025-01-15 08:00:00,2026-07-23 05:00:00
+L4003,1004,Data Analyst,Merchandising Analytics,Active,2025-01-15 08:00:00,2026-07-23 05:00:00
+L4004,1004,Retail Analyst,Merchandising,Active,2025-01-15 08:00:00,2026-07-23 05:00:00

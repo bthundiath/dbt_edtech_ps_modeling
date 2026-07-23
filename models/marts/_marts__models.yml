@@ -1,0 +1,76 @@
+version: 2
+
+models:
+  - name: dim_account
+    columns:
+      - name: account_sk
+        tests: [not_null, unique]
+
+  - name: dim_learner
+    columns:
+      - name: learner_id
+        tests: [not_null, unique]
+
+  - name: dim_content
+    columns:
+      - name: content_id
+        tests: [not_null, unique]
+
+  - name: fct_learning_event
+    columns:
+      - name: event_id
+        tests: [not_null, unique]
+      - name: account_sk
+        tests:
+          - relationships:
+              arguments:
+                to: ref('dim_account')
+                field: account_sk
+      - name: learner_id
+        tests:
+          - relationships:
+              arguments:
+                to: ref('dim_learner')
+                field: learner_id
+      - name: content_id
+        tests:
+          - relationships:
+              arguments:
+                to: ref('dim_content')
+                field: content_id
+
+  - name: fct_subscription_snapshot
+    columns:
+      - name: account_sk
+        tests: [not_null]
+    tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [account_sk, date_day]
+
+  - name: fct_assessment_attempt
+    columns:
+      - name: attempt_id
+        tests: [not_null, unique]
+      - name: learner_id
+        tests:
+          - relationships:
+              arguments:
+                to: ref('dim_learner')
+                field: learner_id
+      - name: account_sk
+        tests:
+          - relationships:
+              arguments:
+                to: ref('dim_account')
+                field: account_sk
+
+  - name: fct_account_health_daily
+    columns:
+      - name: account_sk
+        tests: [not_null]
+      - name: seats_licensed
+        tests:
+          - not_null:
+              config:
+                where: "date_day >= (select min(effective_start_date) from {{ target.schema }}.dim_account)"

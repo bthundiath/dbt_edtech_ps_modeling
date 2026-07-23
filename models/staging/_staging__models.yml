@@ -1,0 +1,48 @@
+version: 2
+
+models:
+  - name: stg_accounts
+    columns:
+      - name: account_id
+        tests: [not_null]
+      - name: account_tier
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['Starter', 'Professional', 'Enterprise']
+
+  - name: stg_subscriptions
+    columns:
+      - name: subscription_id
+        tests: [not_null, unique]
+      - name: account_id
+        tests: [not_null]
+
+  - name: stg_learning_events
+    columns:
+      - name: event_id
+        tests: [not_null, unique]
+      - name: learner_id
+        tests: [not_null]
+
+  - name: stg_learners
+    columns:
+      - name: learner_id
+        tests: [not_null]
+      - name: learner_status
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['Active', 'Inactive']
+
+  - name: stg_content
+    columns:
+      - name: content_id
+        tests: [not_null, unique]
+
+  - name: stg_assessment_attempts
+    columns:
+      - name: attempt_id
+        tests: [not_null, unique]
+      - name: score
+        tests: [not_null]

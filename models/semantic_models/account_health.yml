@@ -1,0 +1,40 @@
+semantic_models:
+  - name: account_health
+    model: ref('fct_account_health_daily')
+    defaults:
+      agg_time_dimension: date_day
+    entities:
+      - name: account
+        type: primary
+        expr: account_sk
+    dimensions:
+      - name: date_day
+        type: time
+        type_params:
+          time_granularity: day
+    measures:
+      - name: seats_activated
+        agg: sum
+      - name: seats_licensed
+        agg: sum
+
+metrics:
+  - name: seats_activated
+    label: "Seats Activated"
+    type: simple
+    type_params:
+      measure: seats_activated
+
+  - name: seats_licensed
+    label: "Seats Licensed"
+    type: simple
+    type_params:
+      measure: seats_licensed
+
+  - name: seat_activation_rate
+    label: "Seat Activation Rate"
+    type: ratio
+    type_params:
+      numerator: seats_activated
+      denominator: seats_licensed
+    description: "Sum of activated over sum of licensed — correct at any rollup level."

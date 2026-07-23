@@ -1,0 +1,26 @@
+content_id,content_name,content_type_cd,product_line_cd,skill_area_desc,_loaded_at
+C101,AWS Certified Solutions Architect Path,Learning Path,Cloud Ready,Cloud,2026-07-23 05:00:00
+C102,Intro to Cloud Networking,Course,Cloud Ready,Cloud,2026-07-23 05:00:00
+C103,Prompt Engineering Sandbox,Sandbox,AI Sandbox,AI,2026-07-23 05:00:00
+C104,AI Academy: Business Professional Track,Learning Path,AI Academy,AI,2026-07-23 05:00:00
+C105,NIST Incident Response Fundamentals,Course,SecureReady,Security,2026-07-23 05:00:00
+C106,Cloud Security Essentials Lab,Lab,SecureReady,Security,2026-07-23 05:00:00
+C107,Advanced Terraform Patterns,Course,Cloud Ready,Cloud,2026-07-23 05:00:00
+C201,Incident Response Tabletop Lab,Lab,SecureReady,Security,2026-07-23 05:00:00
+C202,Security Operations Fundamentals,Course,SecureReady,Security,2026-07-23 05:00:00
+C203,Cloud Architecture Foundations,Course,Cloud Ready,Cloud,2026-07-23 05:00:00
+C204,AI Sandbox: LLM Evaluation,Sandbox,AI Sandbox,AI,2026-07-23 05:00:00
+C205,Threat Detection Deep Dive,Course,SecureReady,Security,2026-07-23 05:00:00
+C206,Data Engineering on the Cloud,Learning Path,Cloud Ready,Cloud,2026-07-23 05:00:00
+C207,Zero Trust Architecture,Course,SecureReady,Security,2026-07-23 05:00:00
+C301,Data Analysis Fundamentals,Course,Core,Data,2026-07-23 05:00:00
+C302,Intro to Prompt Engineering,Course,AI Academy,AI,2026-07-23 05:00:00
+C303,AI Sandbox: Chatbot Building,Sandbox,AI Sandbox,AI,2026-07-23 05:00:00
+C304,Statistics for Analysts,Course,Core,Data,2026-07-23 05:00:00
+C305,AI Academy: Prompt Patterns,Learning Path,AI Academy,AI,2026-07-23 05:00:00
+C401,Retail Analytics Fundamentals,Course,Core,Data,2026-07-23 05:00:00
+C402,Merchandising Data Modeling,Course,Core,Data,2026-07-23 05:00:00
+C403,AI Sandbox: Demand Forecasting,Sandbox,AI Sandbox,AI,2026-07-23 05:00:00
+C404,Cloud Ready: Retail POS Migration,Learning Path,Cloud Ready,Cloud,2026-07-23 05:00:00
+C405,AI Academy: Retail Applications,Learning Path,AI Academy,AI,2026-07-23 05:00:00
+C406,Advanced Retail Forecasting Lab,Lab,Core,Data,2026-07-23 05:00:00

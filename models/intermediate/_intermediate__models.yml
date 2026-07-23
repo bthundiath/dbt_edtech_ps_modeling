@@ -1,0 +1,41 @@
+version: 2
+
+models:
+  - name: int_accounts_scd2
+    columns:
+      - name: account_sk
+        tests: [not_null, unique]
+      - name: effective_start_date
+        tests: [not_null]
+
+  - name: int_learning_events_with_account
+    columns:
+      - name: account_sk
+        tests:
+          - relationships:
+              arguments:
+                to: ref('int_accounts_scd2')
+                field: account_sk
+
+  - name: int_subscriptions_with_account
+    columns:
+      - name: account_sk
+        tests:
+          - relationships:
+              arguments:
+                to: ref('int_accounts_scd2')
+                field: account_sk
+
+  - name: int_learners_type1
+    columns:
+      - name: learner_id
+        tests: [not_null, unique]
+
+  - name: int_assessment_attempts_with_account
+    columns:
+      - name: account_sk
+        tests:
+          - relationships:
+              arguments:
+                to: ref('int_accounts_scd2')
+                field: account_sk
