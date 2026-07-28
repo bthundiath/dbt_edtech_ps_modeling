@@ -64,6 +64,60 @@ models:
               arguments:
                 to: ref('dim_account')
                 field: account_sk
+      - name: skill_id
+        tests:
+          - relationships:
+              arguments:
+                to: ref('dim_skill')
+                field: skill_id
+
+  - name: fct_content_progress
+    columns:
+      - name: started_at
+        tests: [not_null]
+      - name: learner_id
+        tests:
+          - relationships:
+              arguments:
+                to: ref('dim_learner')
+                field: learner_id
+      - name: content_id
+        tests:
+          - relationships:
+              arguments:
+                to: ref('dim_content')
+                field: content_id
+      - name: account_sk
+        tests:
+          - relationships:
+              arguments:
+                to: ref('dim_account')
+                field: account_sk
+    tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [learner_id, content_id]
+
+  - name: fct_learner_engagement_daily
+    columns:
+      - name: date_day
+        tests: [not_null]
+      - name: learner_id
+        tests:
+          - relationships:
+              arguments:
+                to: ref('dim_learner')
+                field: learner_id
+      - name: account_sk
+        tests:
+          - relationships:
+              arguments:
+                to: ref('dim_account')
+                field: account_sk
+    tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [learner_id, date_day]
 
   - name: fct_account_health_daily
     columns:
@@ -74,3 +128,70 @@ models:
           - not_null:
               config:
                 where: "date_day >= (select min(effective_start_date) from {{ target.schema }}.dim_account)"
+
+  - name: dim_skill
+    columns:
+      - name: skill_id
+        tests: [not_null, unique]
+
+  - name: skill_framework_map
+    columns:
+      - name: skill_id
+        tests:
+          - relationships:
+              arguments:
+                to: ref('dim_skill')
+                field: skill_id
+    tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [skill_id, framework_name]
+
+  - name: dim_contract
+    columns:
+      - name: contract_id
+        tests: [not_null, unique]
+
+  - name: fct_bookings
+    columns:
+      - name: booking_id
+        tests: [not_null, unique]
+      - name: account_sk
+        tests:
+          - relationships:
+              arguments:
+                to: ref('dim_account')
+                field: account_sk
+      - name: contract_id
+        tests:
+          - relationships:
+              arguments:
+                to: ref('dim_contract')
+                field: contract_id
+      - name: booking_type
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['new_business', 'expansion', 'contraction', 'renewal']
+
+  - name: dim_campaign
+    columns:
+      - name: campaign_id
+        tests: [not_null, unique]
+
+  - name: fct_campaign_response
+    columns:
+      - name: response_id
+        tests: [not_null, unique]
+      - name: campaign_id
+        tests:
+          - relationships:
+              arguments:
+                to: ref('dim_campaign')
+                field: campaign_id
+      - name: account_sk
+        tests:
+          - relationships:
+              arguments:
+                to: ref('dim_account')
+                field: account_sk

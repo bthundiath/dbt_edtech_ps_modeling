@@ -1,0 +1,5 @@
+campaign_id,campaign_name,campaign_type_cd,channel_desc,start_dt,end_dt,_loaded_at
+CMP-001,AI Academy Launch Webinar,Webinar,Email + LinkedIn,2025-05-01,2025-05-31,2026-07-23 05:00:00
+CMP-002,SecureReady Enterprise Nurture,Email Nurture,Email,2025-06-01,2025-08-31,2026-07-23 05:00:00
+CMP-003,Cloud Ready Partner Field Event,Field Event,In-Person,2025-09-01,2025-09-15,2026-07-23 05:00:00
+CMP-004,Renewal Risk Re-Engagement,Email Nurture,Email,2026-01-01,2026-03-31,2026-07-23 05:00:00

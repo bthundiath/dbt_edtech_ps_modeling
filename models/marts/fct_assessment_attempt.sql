@@ -7,15 +7,16 @@
 -- merge machinery. Materialization is a volume/workload decision as much as a modeling one;
 -- fct_learning_event earns incremental+merge, this one doesn't need it.
 --
--- skill_name is denormalized here rather than joined to a dim_skill, since this build doesn't
--- include one yet (that'd add a many-to-many skill_framework_map bridge table -- a distinct
--- pattern worth its own pass). Any skill-readiness-delta metric (latest score minus first score
--- per learner per skill) is a downstream calculation on top of this fact, not a stored column --
--- this grain has to support any number of attempts on a whole different one.
+-- skill_id is a real FK to dim_skill (resolved from the raw skill name upstream in
+-- int_assessment_attempts_with_account) rather than a denormalized skill_name -- that's what
+-- lets a single attempt roll up through the skill_framework_map bridge to any reporting
+-- framework. Any skill-readiness-delta metric (latest score minus first score per learner per
+-- skill) is a downstream calculation on top of this fact, not a stored column -- this grain has
+-- to support any number of attempts on a whole different one.
 select
     attempt_id,
     learner_id,
-    skill_name,
+    skill_id,
     account_sk,
     attempt_ts,
     score

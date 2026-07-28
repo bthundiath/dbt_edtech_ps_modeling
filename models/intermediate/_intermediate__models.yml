@@ -39,3 +39,27 @@ models:
               arguments:
                 to: ref('int_accounts_scd2')
                 field: account_sk
+      - name: skill_id
+        tests:
+          - relationships:
+              arguments:
+                to: ref('stg_skills')
+                field: skill_id
+
+  - name: int_bookings_with_account
+    columns:
+      - name: account_sk
+        tests:
+          - relationships:
+              arguments:
+                to: ref('int_accounts_scd2')
+                field: account_sk
+
+  - name: int_campaign_responses_with_account
+    columns:
+      - name: account_sk
+        tests:
+          - relationships:
+              arguments:
+                to: ref('int_accounts_scd2')
+                field: account_sk

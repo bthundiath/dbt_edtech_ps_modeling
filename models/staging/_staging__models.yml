@@ -46,3 +46,47 @@ models:
         tests: [not_null, unique]
       - name: score
         tests: [not_null]
+
+  - name: stg_skills
+    columns:
+      - name: skill_id
+        tests: [not_null, unique]
+
+  - name: stg_skill_framework_map
+    columns:
+      - name: skill_id
+        tests: [not_null]
+    tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [skill_id, framework_name]
+
+  - name: stg_contracts
+    columns:
+      - name: contract_id
+        tests: [not_null, unique]
+
+  - name: stg_bookings
+    columns:
+      - name: booking_id
+        tests: [not_null, unique]
+      - name: booking_type
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['new_business', 'expansion', 'contraction', 'renewal']
+
+  - name: stg_campaigns
+    columns:
+      - name: campaign_id
+        tests: [not_null, unique]
+
+  - name: stg_campaign_responses
+    columns:
+      - name: response_id
+        tests: [not_null, unique]
+      - name: response_type
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['registered', 'attended', 'clicked', 'converted']

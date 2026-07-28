@@ -1,11 +1,16 @@
 # dbt EdTech PS Modeling — Pluralsight interview prep
 
 A working dbt project built from `dbt-project-example-2026-07-22.md` (Round 2 prep for the
-Pluralsight dbt modeling session), then extended with a "core trio" of dimensions/facts drawn
-from the bigger `case-study-pluralsight-dir-ae-ai-2026-07-14.md` bus matrix. Staging →
-intermediate → marts, with a Type 2 SCD account dimension, a Type 1 learner dimension, a plain
-conformed content dimension, two incremental facts with a merge strategy, one plain-table fact,
-and a ratio metric in the semantic layer.
+Pluralsight dbt modeling session), then extended with dimensions/facts drawn from the bigger
+`case-study-pluralsight-dir-ae-ai-2026-07-14.md` bus matrix. Staging → intermediate → marts,
+with a Type 2 SCD account dimension, a Type 1 learner dimension, a plain conformed content
+dimension, an accumulating-snapshot fact, a periodic-snapshot fact, a transactional fact with
+an incremental merge strategy, a plain-table fact, a `dbt snapshot` alongside the manual SCD2
+for contrast, and a ratio metric in the semantic layer. Further extended with the case study's
+skill taxonomy (`dim_skill` + a `skill_framework_map` many-to-many bridge) and GTM/sales domain
+(`dim_contract` + `fct_bookings`), plus a self-invented marketing domain (`dim_campaign` +
+`fct_campaign_response`) not in the source doc — see the skill/sales/marketing section further
+down.
 
 ## Environment
 
@@ -19,7 +24,7 @@ and a ratio metric in the semantic layer.
 ```
 dbt seed          # loads seeds/*.csv into pluralsight_raw.*
 dbt run           # builds staging -> intermediate -> marts
-dbt test          # 43 tests, all passing (generic + one singular test)
+dbt test          # 87 tests, all passing (generic + one singular test)
 dbt source freshness
 ```
 
@@ -108,20 +113,130 @@ Picked deliberately for pattern variety rather than coverage:
   (`int_assessment_attempts_with_account.sql`), so that join idiom gets a third rep. Plain
   `table` materialization instead of incremental — a deliberate contrast with
   `fct_learning_event`: materialization strategy tracks data volume, not just "is it a fact
-  table." `skill_name` is denormalized onto the fact rather than joined to a `dim_skill`,
-  since that would need a `skill_framework_map` many-to-many bridge table — a distinct pattern,
-  left for a future pass. The seed data mirrors the case study's own worked example almost
-  exactly: `L2001` attempts "Incident Response" twice (scores 96, then 187) — the
-  skill-readiness-delta the case study describes as "computed downstream" is a `first_value`/
-  `last_value`-over-window exercise on top of this fact, intentionally not built yet.
+  table." At this point in the build `skill_name` was still denormalized onto the fact rather
+  than joined to a `dim_skill` — that would need a `skill_framework_map` many-to-many bridge
+  table, a distinct pattern left for a future pass. That pass happened; see the skill/sales/
+  marketing extension section below for the `skill_id` FK and bridge table that replaced it.
+  The seed data mirrors the case study's own worked example almost exactly: `L2001` attempts
+  "Incident Response" twice (scores 96, then 187) — the skill-readiness-delta the case study
+  describes as "computed downstream" is a `first_value`/`last_value`-over-window exercise on
+  top of this fact, intentionally not built yet.
 - **`tests/assert_assessment_scores_in_range.sql`** — a singular test (a plain `.sql` file
   that must return zero rows), as distinct from every other test in this project, which is a
   generic test (a reusable macro parameterized via YAML).
+
+## Accumulating snapshot vs. periodic snapshot — `fct_content_progress` and `fct_learner_engagement_daily`
+
+Two more facts, picked specifically to sit side by side and be different:
+
+- **`fct_content_progress`** (accumulating snapshot) — grain: learner × content. `started_at`,
+  `last_activity_at`, `completed_at` get overwritten *in place* on the same row as a learner
+  progresses, rather than a new row being appended per event. The incremental logic
+  (`changed_keys` in the model) finds which `(learner_id, content_id)` keys have new activity by
+  comparing each event against **that key's own** stored `last_activity_at` via a self-join
+  against `{{ this }}` — not a single global watermark across the whole table. That distinction
+  isn't cosmetic: a first draft used `event_ts > (select max(last_activity_at) from {{ this }})`
+  (one global cutoff for every key), and it silently dropped a real, correctly-dated completion
+  event for `L1002`/`C102` because some *other* learner/content pair already had a later
+  `last_activity_at` — the global watermark had moved past that event's date even though its own
+  key hadn't. Reproduce it yourself: insert a `completion` event for a key whose
+  `last_activity_at` is well behind the fact's current `max(last_activity_at)`, run
+  `dbt run --select fct_content_progress` (no `--full-refresh`), and confirm the row updates in
+  place with `select count(*) from analytics.fct_content_progress` staying the same. Once a key
+  is flagged as changed, its aggregates are recomputed over its **full** event history (not just
+  the new event) — necessary so `started_at` never gets clobbered by a later date.
+- **`fct_learner_engagement_daily`** (periodic snapshot) — grain: learner × day. A new row
+  appears every day a learner is active; existing rows are never revised. Same rollup idiom as
+  `fct_account_health_daily`, one grain lower — deliberately not a new pattern, just a second rep
+  of "aggregate the transactional fact into a daily grain" with a single global watermark
+  (`where event_ts > (select max(date_day) from {{ this }})`), which is the standard, accepted
+  incremental approach for this pattern (periodic snapshots assume forward-moving load order;
+  accumulating snapshots, which promise to reflect a milestone *whenever* it's learned about,
+  are the ones that need the per-key comparison above).
+
+## `dbt snapshot` vs. manual SCD2 — a contrast, side by side
+
+`int_accounts_scd2.sql` resolves SCD2 with plain window functions because `raw.accounts`
+is already a change-event stream — one row per account *per historical change*, each with its
+own `source_updated_at`. The history already exists in the raw data; there's nothing to capture
+over time, only to shape (surrogate key, effective-date range, `is_current`). Recomputable in
+full from source on every run, which is why it's a plain view.
+
+`dbt snapshot` solves a different problem: a source that only ever shows *current* state,
+overwritten in place (a live operational table replica — Fivetran/CDC off a mutable Postgres
+or Salesforce table, say). There, dbt has to build history itself, run over run, by diffing the
+table's current row against the last-captured one. `raw.accounts_current`
+(`seeds/raw_accounts_current.csv`) and `snapshots/snap_accounts_current.sql` simulate exactly
+that, side by side with the manual approach on the same account data:
+
+```
+dbt seed --select raw_accounts_current   # loads today's current-state row per account
+dbt snapshot                             # first run: 4 rows, all dbt_valid_to IS NULL
+```
+
+Then simulate the source system changing in place and re-run:
+
+```sql
+update pluralsight_raw.accounts_current
+set account_tier_cd = 'Professional', seats_licensed_ct = 60, source_updated_at = '2026-01-10 11:00:00'
+where acct_id = 1003;
+```
+
+```
+dbt snapshot                             # second run: INSERT 0 1 -- only the changed row
+```
+
+`snapshots.snap_accounts_current` now has 5 rows: 1001/1002/1004 untouched (still one open row
+each), and 1003 with its old `Starter` row closed (`dbt_valid_to = 2026-01-10 11:00:00`) and a
+new open `Professional` row from that instant — history dbt built across two separate runs,
+not derived in one pass the way `int_accounts_scd2` is. The practical tell for an interview:
+ask whether the source only exposes current state, or already hands you the change log —
+current-state-only → `dbt snapshot`; already-a-change-log → resolve it with window functions.
+
+## The skill, sales, and marketing extension — `dim_skill`, `dim_contract`/`fct_bookings`, `dim_campaign`/`fct_campaign_response`
+
+Three more pieces of the case study's bus matrix, picked to round out the parts of the model
+the core trio and the two snapshot facts hadn't touched yet: the skill taxonomy, the sales/GTM
+side beyond subscriptions, and (going past the doc entirely) a marketing domain.
+
+- **`dim_skill` / `skill_framework_map`** — the case study is explicit that a flat mapping
+  column on `dim_skill` can't work, because one skill legitimately maps to several frameworks
+  at once (Incident Response → NIST NICE, DCWF, *and* SANS Critical Skills simultaneously, all
+  three in the seed data). That's a many-to-many, so it's a bridge table, not a column. This is
+  also the "future pass" the core-trio section originally deferred: `fct_assessment_attempt`
+  denormalized `skill_name` straight from the raw text because no `dim_skill` existed yet. Now
+  it does, so the fact carries a real `skill_id` FK instead — resolved in
+  `int_assessment_attempts_with_account` by joining the raw skill-name text against
+  `stg_skills`, the same "raw source only gives you descriptive text, conform it once upstream"
+  idea already used for `account_sk` resolution, applied to a second dimension in the same model.
+- **`dim_contract` / `fct_bookings`** — the GTM domain beyond the subscription snapshot.
+  `dim_contract` is a plain conformed dim (term, dates, tier purchased) — a signed contract
+  doesn't change shape the way an account's tier does, so no SCD2 here, just one row per
+  `contract_id`. `fct_bookings` is one row per booking line, typed `new_business` / `expansion`
+  / `contraction` / `renewal`, resolved to `account_sk` via the same date-range join used
+  everywhere else (cast to `::date` on both sides, same gotcha as `int_subscriptions_with_account`
+  — `booking_date` is a plain date, not a timestamp). Per the case study: churn is a
+  lapsed-renewal *convention* (a contract whose renewal window closes with no matching renewal
+  booking), not a booking type of its own — there's no literal churn row stored anywhere here.
+- **`dim_campaign` / `fct_campaign_response`** — marketing isn't in the case study doc at all;
+  this is a self-invented extension in the same spirit as the doc's own supply-side section,
+  built to rehearse the bus-matrix shape a third time rather than to model anything the source
+  material actually specifies. `fct_campaign_response` is one row per account's response to a
+  campaign touch (`registered` / `attended` / `clicked` / `converted`), `account_sk` stamped at
+  response time via the now-familiar date-range join, `dim_campaign` a plain conformed dim
+  alongside it. If this were taken further, the natural next question is whether a campaign
+  response should feed `fct_account_health_daily` as a leading indicator — deliberately not done
+  here, the same "don't scope-creep the flagship deliverable" call the doc makes about
+  instructor rollups.
 
 ## Sample data shape
 
 4 accounts (`stg_accounts`), each with 1–3 SCD2 versions (tier and/or business-unit changes),
 40 learning events across them, and one row per account per calendar day in `subscriptions`
 (seats_activated ramping up over time) so `fct_account_health_daily` has full daily coverage.
-Source `_loaded_at` values are fixed at seed time, so `dbt source freshness` will start failing
-a day or so after you load it — re-run `dbt seed` (or bump the `_loaded_at` column) to refresh it.
+Plus 6 skills / 8 skill-framework mappings, 7 contracts / 10 bookings across the same 4
+accounts, and 4 campaigns / 8 campaign responses for the skill/sales/marketing extension —
+small on purpose, enough to exercise the joins and relationship tests without another
+subscriptions-scale generation script. Source `_loaded_at` values are fixed at seed time, so
+`dbt source freshness` will start failing a day or so after you load it — re-run `dbt seed`
+(or bump the `_loaded_at` column) to refresh it.

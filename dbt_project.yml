@@ -8,6 +8,7 @@ model-paths: ["models"]
 seed-paths: ["seeds"]
 macro-paths: ["macros"]
 test-paths: ["tests"]
+snapshot-paths: ["snapshots"]
 
 clean-targets:
   - "target"
@@ -28,6 +29,20 @@ seeds:
       +alias: content
     raw_assessment_attempts:
       +alias: assessment_attempts
+    raw_accounts_current:
+      +alias: accounts_current
+    raw_skills:
+      +alias: skills
+    raw_skill_framework_map:
+      +alias: skill_framework_map
+    raw_contracts:
+      +alias: contracts
+    raw_bookings:
+      +alias: bookings
+    raw_campaigns:
+      +alias: campaigns
+    raw_campaign_responses:
+      +alias: campaign_responses
 
 models:
   dbt_edtech_ps_modeling:
