@@ -1,0 +1,65 @@
+version: 2
+
+# dbt unit tests: assert transformation LOGIC against fixed inputs, rather than asserting
+# properties of whatever happens to be in the warehouse. The distinction matters here because the
+# bug these were written for was invisible to data tests -- every one of the 87 tests passed while
+# int_accounts_scd2 was silently dropping version changes.
+#
+# The first test below is the one that would have caught it. It is also the argument for unit
+# tests generally: a data test can only find a defect the current data happens to trigger, and the
+# seed deliberately contains no null tiers.
+
+unit_tests:
+  - name: scd2_detects_version_change_into_null_tier
+    model: int_accounts_scd2
+    description: >
+      A tier changing to NULL is a real version change and must produce a second row. The original
+      `account_tier != lag(account_tier)` returned NULL here, fell through to `else 0`, and
+      collapsed the two versions into one -- silently, with no test failing. This is the
+      regression guard for that.
+    given:
+      - input: ref('stg_accounts')
+        rows:
+          - {account_id: 9001, account_name: "Null Tier Co", business_unit: "BU-A", industry: "Tech", account_tier: "Starter", seats_licensed: 10, source_updated_at: "2025-01-01 08:00:00"}
+          - {account_id: 9001, account_name: "Null Tier Co", business_unit: "BU-A", industry: "Tech", account_tier: null,      seats_licensed: 10, source_updated_at: "2025-06-01 08:00:00"}
+    expect:
+      rows:
+        - {account_id: 9001, account_tier: "Starter", effective_start_date: "2025-01-01 08:00:00", effective_end_date: "2025-06-01 08:00:00", is_current: false}
+        - {account_id: 9001, account_tier: null,      effective_start_date: "2025-06-01 08:00:00", effective_end_date: "9999-12-31 00:00:00", is_current: true}
+
+  - name: scd2_first_row_is_version_zero_not_one
+    model: int_accounts_scd2
+    description: >
+      Key stability. The explicit `row_number() = 1 -> 0` guard exists so version numbers still
+      start at 0 after the null-safety fix. Since account_sk is md5(account_id || '-' ||
+      version_number), losing that guard rekeys every fact table in the project. md5('9002-0') is
+      the assertion -- if this fails, the surrogate keys have moved and every relationships test
+      downstream is about to fail with it.
+    given:
+      - input: ref('stg_accounts')
+        rows:
+          - {account_id: 9002, account_name: "Solo Co", business_unit: "BU-B", industry: "Retail", account_tier: "Enterprise", seats_licensed: 50, source_updated_at: "2025-01-01 08:00:00"}
+    expect:
+      rows:
+        # md5('9002-0'). If the first-row guard is removed this becomes md5('9002-1') and the test
+        # fails loudly here rather than quietly in production three models downstream.
+        - {account_sk: "282a9001159e4b02090c107c3f56e12e", account_id: 9002}
+
+  - name: scd2_no_op_update_does_not_duplicate_a_version
+    model: int_accounts_scd2
+    description: >
+      Two consecutive raw rows with no change to tier or business_unit are ONE version, not two.
+      Before the `versions` CTE collapsed them, lead() partitioned over raw rows rather than
+      versions, so a no-op update -- ordinary in any CDC stream -- emitted two rows sharing an
+      account_sk, failing the unique test and fanning out every date-range join downstream. The
+      current seed never triggers this because every raw row happens to be a genuine change.
+    given:
+      - input: ref('stg_accounts')
+        rows:
+          - {account_id: 9003, account_name: "Chatty Source Co", business_unit: "BU-C", industry: "Tech", account_tier: "Starter", seats_licensed: 5, source_updated_at: "2025-01-01 08:00:00"}
+          - {account_id: 9003, account_name: "Chatty Source Co", business_unit: "BU-C", industry: "Tech", account_tier: "Starter", seats_licensed: 7, source_updated_at: "2025-02-01 08:00:00"}
+          - {account_id: 9003, account_name: "Chatty Source Co", business_unit: "BU-C", industry: "Tech", account_tier: "Professional", seats_licensed: 7, source_updated_at: "2025-03-01 08:00:00"}
+    expect:
+      rows:
+        - {account_id: 9003, account_tier: "Starter",      effective_start_date: "2025-01-01 08:00:00", effective_end_date: "2025-03-01 08:00:00", is_current: false}
+        - {account_id: 9003, account_tier: "Professional", effective_start_date: "2025-03-01 08:00:00", effective_end_date: "9999-12-31 00:00:00", is_current: true}
