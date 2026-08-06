@@ -10,6 +10,17 @@ models:
     columns:
       - name: learner_id
         tests: [not_null, unique]
+      - name: role_id
+        # not_null here is a coverage assertion on the role catalogue, not on the learners feed:
+        # it fails the moment a job title appears in raw_learners that raw_roles doesn't cover,
+        # which is exactly when the conformance join has silently started dropping learners out
+        # of every role-based rollup.
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_role')
+                field: role_id
 
   - name: dim_content
     columns:
@@ -120,14 +131,32 @@ models:
             combination_of_columns: [learner_id, date_day]
 
   - name: fct_account_health_daily
+    description: >
+      Grain: one row per account per day, over a dense spine. Periodic snapshot combining trailing
+      engagement windows with subscription state, plus a computed health_score. The *_7d and *_30d
+      columns are genuine trailing windows partitioned by the durable account_id, not by
+      account_sk -- partitioning by the surrogate key resets every window at an SCD2 boundary.
+    access: public
+    config:
+      group: learning
     columns:
       - name: account_sk
+        tests: [not_null]
+      - name: date_day
         tests: [not_null]
       - name: seats_licensed
         tests:
           - not_null:
               config:
                 where: "date_day >= (select min(effective_start_date) from {{ target.schema }}.dim_account)"
+    tests:
+      # This mart is DEFINED by account x day, and had no test on that grain -- while
+      # fct_subscription_snapshot, one grain up, did. The dense spine makes a duplicate here far
+      # more likely than before (an overlapping SCD2 range would now fan out every day of the
+      # overlap, not just the days something happened), so the grain needs pinning.
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [account_sk, date_day]
 
   - name: dim_skill
     columns:
@@ -195,3 +224,167 @@ models:
               arguments:
                 to: ref('dim_account')
                 field: account_sk
+
+  - name: dim_role
+    description: >
+      Grain: one row per role. Conforms the twelve free-text job titles in the learners feed into
+      a dimension, so Role IQ targets have somewhere to attach.
+    access: public
+    config:
+      group: learning
+    columns:
+      - name: role_id
+        tests: [not_null, unique]
+      - name: role_name
+        tests: [not_null, unique]
+
+  - name: role_skill_map
+    description: >
+      Grain: one row per role x skill. The project's first WEIGHTED bridge -- target_proficiency
+      sits on the same 0-300 Skill IQ scale as fct_assessment_attempt.score, which is what makes a
+      readiness gap a subtraction rather than a comparison.
+    access: public
+    config:
+      group: learning
+    columns:
+      - name: role_id
+        tests:
+          - relationships:
+              arguments:
+                to: ref('dim_role')
+                field: role_id
+      - name: skill_id
+        tests:
+          - relationships:
+              arguments:
+                to: ref('dim_skill')
+                field: skill_id
+      - name: target_proficiency
+        tests: [not_null]
+    tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [role_id, skill_id]
+
+  - name: fct_skill_readiness_monthly
+    description: >
+      Grain: one row per learner x skill x month. Periodic snapshot of measured skill readiness --
+      the learner's carried-forward Skill IQ against the target their role sets for that skill.
+      This is the model the Ready programs are sold on: assess, measure the gap, close it.
+
+      A null current_skill_iq is a FINDING, not missing data: it means the learner has never been
+      assessed on a skill their role requires, which is usually more urgent than a large gap.
+
+    # CONTRACT, enforced. This is the one model in the project another team would build on -- a CSM
+    # dashboard, a QBR deck, a churn model -- so its shape is a promise, not an accident. With the
+    # contract on, dbt fails the build if a column is renamed, dropped, or changes type, instead of
+    # breaking a consumer silently downstream. The cost is real and worth naming: every column must
+    # be declared, so adding one is now a deliberate two-file change.
+    access: public
+    config:
+      group: learning
+      contract:
+        enforced: true
+    columns:
+      - name: month_start
+        data_type: date
+        description: First day of the snapshot month.
+        tests: [not_null]
+      - name: learner_id
+        data_type: text
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_learner')
+                field: learner_id
+      - name: account_sk
+        data_type: text
+        description: Account version current at month end.
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_account')
+                field: account_sk
+      - name: role_id
+        data_type: text
+        tests:
+          - relationships:
+              arguments:
+                to: ref('dim_role')
+                field: role_id
+      - name: skill_id
+        data_type: text
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_skill')
+                field: skill_id
+      - name: is_role_target
+        data_type: boolean
+        description: True if the learner's role requires this skill; false if it was merely assessed.
+      - name: target_proficiency
+        data_type: integer
+        description: Role's target Skill IQ (0-300). Null when is_role_target is false.
+      - name: current_skill_iq
+        data_type: integer
+        description: Latest known Skill IQ carried forward to this month. Null if never assessed.
+      - name: latest_attempt_ts
+        data_type: timestamp
+      - name: attempts_to_date
+        data_type: numeric
+      - name: skill_gap
+        data_type: integer
+        description: target_proficiency - current_skill_iq. Positive means short of target.
+      - name: is_at_target
+        data_type: boolean
+        description: Null when there is no target or no score — deliberately three-state.
+      - name: has_attempted
+        data_type: boolean
+    tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [learner_id, skill_id, month_start]
+
+  - name: fct_seat_assignment
+    description: >
+      Grain: one row per seat assignment. Accumulating snapshot of the
+      licensed -> assigned -> activated -> engaged funnel, with the lag measures between
+      milestones. `is_never_used` flags a seat that is being paid for and has never been logged
+      into — the renewal-risk row.
+
+      Does NOT reconcile with fct_subscription_snapshot.seats_activated; see the model header.
+    access: public
+    config:
+      group: learning
+    columns:
+      - name: seat_assignment_id
+        tests: [not_null, unique]
+      - name: assigned_at
+        tests: [not_null]
+      - name: account_sk
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_account')
+                field: account_sk
+      - name: learner_id
+        tests:
+          - relationships:
+              arguments:
+                to: ref('dim_learner')
+                field: learner_id
+      - name: contract_id
+        tests:
+          - relationships:
+              arguments:
+                to: ref('dim_contract')
+                field: contract_id
+      - name: seat_type
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['Standard', 'Admin']

@@ -1,0 +1,33 @@
+version: 2
+
+# An exposure records who CONSUMES the warehouse. Without one, the DAG stops at the marts and
+# every model looks equally disposable; with one, `dbt ls --select +exposure:csm_account_health_review`
+# answers "what breaks if I change this" before the change ships, and the lineage graph shows a
+# reader at the end of it rather than a dead-end table.
+#
+# Only one is declared, on purpose. An exposure per mart would be inventory; this one exists
+# because the readiness spine was built for a specific conversation, and naming that conversation
+# is what makes the spine's scope defensible.
+exposures:
+  - name: csm_account_health_review
+    label: "CSM Account Health Review"
+    type: dashboard
+    maturity: medium
+    description: >
+      The quarterly renewal conversation, in one place. Answers three questions in order: of the
+      seats this account bought, how many are assigned and actually used (fct_seat_assignment);
+      is the account engaging over time and what is its health score (fct_account_health_daily);
+      and are the people in role-critical skills measurably closing their gaps
+      (fct_skill_readiness_monthly).
+
+      The third is the one that distinguishes a Ready-program account from a seat count. It is
+      also the reason fct_skill_readiness_monthly carries an enforced contract -- this dashboard
+      is the consumer that a silent column rename would break.
+    depends_on:
+      - ref('fct_seat_assignment')
+      - ref('fct_account_health_daily')
+      - ref('fct_skill_readiness_monthly')
+      - ref('dim_account')
+      - ref('dim_role')
+    owner:
+      name: Learning Analytics
