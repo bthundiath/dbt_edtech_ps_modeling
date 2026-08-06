@@ -63,3 +63,43 @@ models:
               arguments:
                 to: ref('int_accounts_scd2')
                 field: account_sk
+
+  - name: int_account_health_base
+    description: >
+      Dense account x day grain. Internal plumbing for fct_account_health_daily -- `private`
+      because the densification is an implementation detail of how that mart computes its rolling
+      windows, and a consumer joining directly to this view would silently pick up rows for days
+      the business never had activity on.
+    access: private
+    config:
+      group: learning
+    columns:
+      - name: account_sk
+        # not_null is the real assertion here: the old full-outer-join mart could emit rows with a
+        # null account_sk when an event fell outside every SCD2 range. Resolving from the spine
+        # instead makes that structurally impossible, and this test proves it stays that way.
+        tests: [not_null]
+      - name: date_day
+        tests: [not_null]
+    tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [account_sk, date_day]
+
+  - name: int_seat_assignments_with_account
+    description: >
+      Seat assignments resolved to the account version current on the assignment date. Private:
+      consumers want fct_seat_assignment, which carries the derived milestones and lag measures.
+    access: private
+    config:
+      group: learning
+    columns:
+      - name: seat_assignment_id
+        tests: [not_null, unique]
+      - name: account_sk
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('int_accounts_scd2')
+                field: account_sk
