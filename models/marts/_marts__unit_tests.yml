@@ -25,7 +25,7 @@ unit_tests:
         rows:
           - {account_id: 7001, snapshot_date: "2025-01-01"}
           - {account_id: 7001, snapshot_date: "2025-04-30"}
-      - input: ref('metricflow_time_spine')
+      - input: ref('date_spine')
         rows:
           - {date_day: "2025-01-01"}
           - {date_day: "2025-02-01"}

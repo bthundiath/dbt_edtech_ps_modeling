@@ -27,7 +27,7 @@ with account_bounds as (
 ),
 
 learner_months as (
-    -- Bounded to each learner's account window on purpose. metricflow_time_spine runs 2000-2030;
+    -- Bounded to each learner's account window on purpose. date_spine runs 2000-2030;
     -- an unbounded cross join of 18 learners x 6 skills x 361 months is a 39,000-row accident
     -- that would still look plausible in a row count.
     select
@@ -38,7 +38,7 @@ learner_months as (
     from {{ ref('dim_learner') }} l
     join account_bounds b
         on b.account_id = l.account_id
-    join {{ ref('metricflow_time_spine') }} t
+    join {{ ref('date_spine') }} t
         on t.date_day >= b.first_day
         and t.date_day <= b.last_day
     group by 1, 2, 3, 4
