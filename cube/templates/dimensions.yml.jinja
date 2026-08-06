@@ -1,0 +1,27 @@
+# The conformed dimensions, all generated from dbt. No measures here by design: these are
+# join targets and grouping attributes, and a count on a dimension is almost always a question
+# someone should be asking of a fact instead.
+cubes:
+  - {{ dbt.model('dim_account').as_cube() }}
+    dimensions:
+      {{ dbt.model('dim_account').as_dimensions() }}
+
+  - {{ dbt.model('dim_learner').as_cube() }}
+    dimensions:
+      {{ dbt.model('dim_learner').as_dimensions() }}
+    joins:
+      - name: dim_role
+        sql: "{CUBE}.role_id = {dim_role}.role_id"
+        relationship: many_to_one
+
+  - {{ dbt.model('dim_role').as_cube() }}
+    dimensions:
+      {{ dbt.model('dim_role').as_dimensions() }}
+
+  - {{ dbt.model('dim_skill').as_cube() }}
+    dimensions:
+      {{ dbt.model('dim_skill').as_dimensions() }}
+
+  - {{ dbt.model('dim_content').as_cube() }}
+    dimensions:
+      {{ dbt.model('dim_content').as_dimensions() }}

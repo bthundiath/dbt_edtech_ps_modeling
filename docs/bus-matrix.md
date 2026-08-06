@@ -38,7 +38,8 @@ Content has a free-text `skill_area` sitting next to a real `dim_skill` it doesn
 **There is no date dimension.** Every fact carries a bare timestamp. `fct_content_progress` has
 three date roles (`started_at`, `last_activity_at`, `completed_at`) with nothing to role-play
 against, and there is no fiscal calendar for a business whose renewals cluster by quarter.
-`metricflow_time_spine` exists but is a MetricFlow prerequisite, not a `dim_date`.
+`date_spine` exists, but it is a bare calendar used to densify grains — not a `dim_date` with
+fiscal periods or role-playing.
 
 **Rows 4, 5, and 6 are the same measurement at three grains**, which is fine and deliberate — but it
 means five of eight processes are variations on "usage rolled up," while whole business processes

@@ -21,13 +21,13 @@ with bounds as (
 ),
 
 spine as (
-    -- Bounded per account on purpose. metricflow_time_spine runs 2000-01-01 to 2030-01-01
+    -- Bounded per account on purpose. date_spine runs 2000-01-01 to 2030-01-01
     -- (~11,000 rows); cross-joining it against accounts unbounded is a row-count accident.
     select
         b.account_id,
         t.date_day
     from bounds b
-    join {{ ref('metricflow_time_spine') }} t
+    join {{ ref('date_spine') }} t
         on t.date_day >= b.first_day
         and t.date_day <= b.last_day
 ),
@@ -109,7 +109,21 @@ select
     a7.active_learners_7d,
     sub.seats_activated,
     sub.seats_licensed,
-    sub.days_to_renewal
+    sub.days_to_renewal,
+
+    -- SEMI-ADDITIVITY, made explicit. seats_licensed and seats_activated are balances: they
+    -- add up across accounts but never across days. MetricFlow could declare that
+    -- (non_additive_dimension), and a serving layer that cannot -- Cube has no equivalent --
+    -- needs the closing-balance day marked in the data instead. A filtered sum over one row
+    -- per account per month IS additive, so `sum(seats_licensed) where is_month_end` is
+    -- correct at month grain where a plain sum is 31x wrong.
+    --
+    -- Computed here in the base view rather than in the mart on purpose: the mart reads
+    -- through a 58-day incremental lookback, and a partial month in that window would make
+    -- max(date_day) pick a mid-month day. This view always sees the full history.
+    sv.date_day = max(sv.date_day) over (
+        partition by sv.account_id, date_trunc('month', sv.date_day)
+    ) as is_month_end
 from spine_versioned sv
 left join daily_usage du
     on du.account_id = sv.account_id

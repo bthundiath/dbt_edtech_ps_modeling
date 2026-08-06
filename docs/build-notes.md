@@ -40,7 +40,8 @@ filled in to make it actually run end to end:
   (`macros/generate_surrogate_key.sql`, `macros/generic_tests/unique_combination_of_columns.sql`)
   with the same behavior. If you fix the network/cert issue later, swapping back to the real
   `dbt_utils` package is a drop-in change.
-- **`models/metricflow_time_spine.sql` + `models/_time_spine.yml`** — dbt 1.11's Semantic Layer
+- **`models/metricflow_time_spine.sql` + `models/_time_spine.yml`** *(both since removed when
+  MetricFlow was retired for Cube Core; the spine model survives as `date_spine`)* — dbt 1.11's Semantic Layer
   requires a time-spine model to exist before it will parse any `semantic_models:`/`metrics:`
   config at all. Not in the doc (this requirement postdates it); added the minimal version.
 - **`metrics:` needs a `label` on every entry**, and a `ratio` metric's numerator/denominator

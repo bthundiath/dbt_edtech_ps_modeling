@@ -1,0 +1,64 @@
+cubes:
+  - {{ dbt.model('fct_seat_assignment').as_cube() }}
+
+    dimensions:
+      {{ dbt.model('fct_seat_assignment').as_dimensions(skip=[
+        'days_to_first_login', 'days_login_to_first_content', 'days_to_first_completion',
+        'events_ct', 'minutes_viewed'
+      ]) }}
+
+    joins:
+      - name: dim_account
+        sql: "{CUBE}.account_sk = {dim_account}.account_sk"
+        relationship: many_to_one
+      - name: dim_learner
+        sql: "{CUBE}.learner_id = {dim_learner}.learner_id"
+        relationship: many_to_one
+
+    measures:
+      # The licensed -> assigned -> activated -> engaged funnel, as four counts over one fact.
+      # Every one of these is a plain additive count, which is why this cube needed none of the
+      # semi-additive gymnastics fct_account_health_daily does: a seat assignment is an event
+      # with a lifespan, not a balance measured daily.
+      - name: seats_assigned
+        sql: seat_assignment_id
+        type: count
+
+      - name: seats_activated
+        description: Ever logged in, whether or not the seat is still active.
+        sql: seat_assignment_id
+        type: count
+        filters:
+          - sql: "{CUBE}.is_activated"
+
+      - name: seats_engaged
+        description: Ever consumed content.
+        sql: seat_assignment_id
+        type: count
+        filters:
+          - sql: "{CUBE}.is_engaged"
+
+      - name: seats_never_used
+        title: Seats Never Used
+        description: >
+          Assigned, still being paid for, never logged into. The renewal-risk row, and the
+          reason this fact exists at all -- as aggregate counts on a subscription snapshot the
+          question could not be asked.
+        sql: seat_assignment_id
+        type: count
+        filters:
+          - sql: "{CUBE}.is_never_used"
+
+      - name: activation_rate
+        sql: "{seats_activated}::numeric / NULLIF({seats_assigned}, 0)"
+        type: number
+        format: percent
+
+      - name: avg_days_to_first_login
+        description: How long a seat sits unused after provisioning. Nulls (never logged in) excluded.
+        sql: days_to_first_login
+        type: avg
+
+      - name: minutes_viewed
+        sql: minutes_viewed
+        type: sum

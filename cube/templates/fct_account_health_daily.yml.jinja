@@ -1,0 +1,115 @@
+cubes:
+  - {{ dbt.model('fct_account_health_daily').as_cube() }}
+
+    # Dimensions are GENERATED from dbt's manifest -- add a column in dbt, run `dbt parse`,
+    # restart Cube, and it appears here. Numeric columns that are really measures are skipped
+    # so they don't show up as groupable attributes.
+    dimensions:
+      {{ dbt.model('fct_account_health_daily').as_dimensions(skip=[
+        'active_learners', 'completions', 'minutes_viewed',
+        'active_learners_7d', 'completions_30d', 'minutes_viewed_7d', 'minutes_viewed_30d',
+        'seats_activated', 'seats_licensed', 'health_score'
+      ]) }}
+
+      # cube_dbt auto-detects a primary key from dbt's `unique` + `not_null` tests, which
+      # covers every single-column key in this project. It cannot see a COMPOSITE grain,
+      # because that is asserted by the local `unique_combination_of_columns` generic test --
+      # a custom macro cube_dbt has no reason to know about. Cube refuses to compile a cube
+      # that has joins but no primary key, so the grain is declared explicitly here.
+      - name: pk
+        sql: "{CUBE}.account_sk || '|' || {CUBE}.date_day"
+        type: string
+        primary_key: true
+        public: false
+
+    joins:
+      - name: dim_account
+        sql: "{CUBE}.account_sk = {dim_account}.account_sk"
+        relationship: many_to_one
+
+    measures:
+      # ---- Fully additive: sum across anything -------------------------------------
+      - name: minutes_viewed
+        title: Minutes Viewed
+        description: Pluralsight's consumption currency. A flow, not a balance, so it sums freely.
+        sql: minutes_viewed
+        type: sum
+
+      - name: completions
+        sql: completions
+        type: sum
+
+      # Cube's native rolling window, replacing the MetricFlow cumulative metric. Should agree
+      # with the completions_30d column that fct_account_health_daily computes in SQL -- two
+      # implementations of the same definition is a deliberate cross-check, not an accident.
+      - name: completions_30d_rolling
+        title: Completions (30d rolling)
+        sql: completions
+        type: sum
+        rolling_window:
+          trailing: 30 day
+
+      # ---- Semi-additive: the interesting part -------------------------------------
+      #
+      # seats_licensed is a BALANCE. It sums across accounts and must never sum across days.
+      # MetricFlow could say this declaratively (non_additive_dimension, window_choice: max).
+      # Cube has no equivalent, and every obvious workaround is wrong: `type: max` gives the
+      # right answer for one account on one day and the wrong one the moment you roll up
+      # across accounts.
+      #
+      # So the semantics moved into the data. int_account_health_base marks each account's
+      # closing snapshot per month with is_month_end, and a sum FILTERED to that flag is
+      # genuinely additive -- one row per account per month, summed across accounts.
+      #
+      # Verified: December 2025 returns 665, the true licensed seat count. The unfiltered
+      # sum returns 20,615, which is 665 x 31 days.
+      - name: seats_licensed
+        description: "Day grain ONLY. Summing this across days is a 31x overcount -- use seats_licensed_eom."
+        sql: seats_licensed
+        type: sum
+
+      - name: seats_activated
+        description: "Day grain ONLY. See seats_licensed."
+        sql: seats_activated
+        type: sum
+
+      - name: seats_licensed_eom
+        title: Seats Licensed (closing)
+        description: Closing licensed seats. Correct at month grain and above.
+        sql: seats_licensed
+        type: sum
+        filters:
+          - sql: "{CUBE}.is_month_end"
+
+      - name: seats_activated_eom
+        title: Seats Activated (closing)
+        sql: seats_activated
+        type: sum
+        filters:
+          - sql: "{CUBE}.is_month_end"
+
+      # ---- Ratios: of sums, never averages of ratios -------------------------------
+      - name: seat_activation_rate
+        title: Seat Activation Rate
+        description: >
+          Closing activated over closing licensed. Built on the _eom measures so it is correct
+          at month grain and above; at day grain it is only meaningful on month-end days.
+          Note the ::numeric cast -- both underlying columns are integers, and without it
+          Postgres integer division silently returns 0 rather than 0.85.
+        sql: "{seats_activated_eom}::numeric / NULLIF({seats_licensed_eom}, 0)"
+        type: number
+        format: percent
+
+      - name: minutes_per_activated_seat
+        title: Minutes per Activated Seat
+        description: >
+          Spans mixed additivity on purpose -- a fully additive numerator over a semi-additive
+          denominator. At month grain that is every day's minutes over the closing seat count,
+          which is the correct reading of "minutes per seat this month".
+        sql: "{minutes_viewed}::numeric / NULLIF({seats_activated_eom}, 0)"
+        type: number
+
+      - name: health_score
+        description: Average of the per-account-day composite score.
+        sql: health_score
+        type: avg
