@@ -6,6 +6,7 @@ select
     e.event_type,
     e.event_ts,
     e.completion_pct,
+    e.minutes_viewed,
     a.account_sk
 from {{ ref('stg_learning_events') }} e
 left join {{ ref('int_accounts_scd2') }} a
