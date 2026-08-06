@@ -1,0 +1,51 @@
+version: 2
+
+unit_tests:
+  - name: readiness_carries_skill_iq_forward_between_assessments
+    model: fct_skill_readiness_monthly
+    description: >
+      The island-grouping carry-forward is the one genuinely non-obvious piece of SQL in this
+      project, and it is exactly the kind of logic that keeps working until it doesn't. A Skill IQ
+      persists between assessments: score 96 in March and the learner is still at 96 in April, not
+      null. Postgres has no `IGNORE NULLS`, so this is done with a running count of non-nulls as a
+      grouping key, and a partitioning mistake in that window would bleed one learner's score onto
+      another -- producing entirely plausible numbers.
+
+      Asserted here on fixed inputs rather than against the warehouse, because the assertion is
+      about the ALGORITHM: carry forward, do not carry backward, and take the latest attempt in a
+      month rather than the highest.
+    given:
+      - input: ref('dim_learner')
+        rows:
+          - {learner_id: "LX1", account_id: 7001, role_id: "RX1", role_title: "Test Role", team: "T", learner_status: "Active"}
+      - input: ref('role_skill_map')
+        rows:
+          - {role_id: "RX1", skill_id: "SKX", target_proficiency: 150, is_core_skill: true}
+      - input: ref('stg_subscriptions')
+        rows:
+          - {account_id: 7001, snapshot_date: "2025-01-01"}
+          - {account_id: 7001, snapshot_date: "2025-04-30"}
+      - input: ref('metricflow_time_spine')
+        rows:
+          - {date_day: "2025-01-01"}
+          - {date_day: "2025-02-01"}
+          - {date_day: "2025-03-01"}
+          - {date_day: "2025-04-01"}
+      - input: ref('fct_assessment_attempt')
+        rows:
+          # Two attempts in February: 120 first, then 90. The LATEST must win, not the highest --
+          # a declining re-score is real information about the learner.
+          - {learner_id: "LX1", skill_id: "SKX", attempt_ts: "2025-02-10 09:00:00", score: 120}
+          - {learner_id: "LX1", skill_id: "SKX", attempt_ts: "2025-02-20 09:00:00", score: 90}
+      - input: ref('int_accounts_scd2')
+        rows:
+          - {account_id: 7001, account_sk: "SKACC1", effective_start_date: "2025-01-01 00:00:00", effective_end_date: "9999-12-31 00:00:00"}
+    expect:
+      rows:
+        # January: before any assessment -- null, NOT zero and not back-filled from February.
+        - {month_start: "2025-01-01", learner_id: "LX1", skill_id: "SKX", current_skill_iq: null,  skill_gap: null, has_attempted: false, attempts_to_date: 0}
+        # February: the later of the two attempts.
+        - {month_start: "2025-02-01", learner_id: "LX1", skill_id: "SKX", current_skill_iq: 90,    skill_gap: 60,   has_attempted: true,  attempts_to_date: 2}
+        # March and April: no new attempt, so the February value persists.
+        - {month_start: "2025-03-01", learner_id: "LX1", skill_id: "SKX", current_skill_iq: 90,    skill_gap: 60,   has_attempted: true,  attempts_to_date: 2}
+        - {month_start: "2025-04-01", learner_id: "LX1", skill_id: "SKX", current_skill_iq: 90,    skill_gap: 60,   has_attempted: true,  attempts_to_date: 2}

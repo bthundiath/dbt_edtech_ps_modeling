@@ -74,3 +74,29 @@ sources:
         freshness:
           warn_after: {count: 12, period: hour}
           error_after: {count: 24, period: hour}
+      - name: roles
+        description: >
+          Role catalogue. Conforms the twelve repeated free-text job titles in `learners` into a
+          dimension so Role IQ targets have something to hang off.
+        loaded_at_field: _loaded_at
+        freshness:
+          warn_after: {count: 12, period: hour}
+          error_after: {count: 24, period: hour}
+      - name: role_skill_map
+        description: >
+          Role x skill, with a target proficiency on the same 0-300 Skill IQ scale as
+          `assessment_attempts.score_val`. That shared scale is the whole point: it is what makes
+          a readiness gap subtractable rather than merely comparable.
+        loaded_at_field: _loaded_at
+        freshness:
+          warn_after: {count: 12, period: hour}
+          error_after: {count: 24, period: hour}
+      - name: seat_assignments
+        description: >
+          One row per seat assigned to a learner under a contract. The operational record behind
+          the licensed -> assigned -> activated -> engaged funnel; `first_login_dt` is null for a
+          seat that was paid for and never touched, which is the point of collecting it.
+        loaded_at_field: _loaded_at
+        freshness:
+          warn_after: {count: 12, period: hour}
+          error_after: {count: 24, period: hour}

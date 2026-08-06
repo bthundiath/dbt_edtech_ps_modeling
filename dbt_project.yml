@@ -43,6 +43,12 @@ seeds:
       +alias: campaigns
     raw_campaign_responses:
       +alias: campaign_responses
+    raw_roles:
+      +alias: roles
+    raw_role_skill_map:
+      +alias: role_skill_map
+    raw_seat_assignments:
+      +alias: seat_assignments
 
 models:
   dbt_edtech_ps_modeling:

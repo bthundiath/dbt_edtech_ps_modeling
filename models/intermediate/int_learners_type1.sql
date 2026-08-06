@@ -22,10 +22,23 @@ ranked as (
 )
 
 select
-    learner_id,
-    account_id,
-    role_title,
-    team,
-    learner_status
-from ranked
-where rn = 1
+    r.learner_id,
+    r.account_id,
+    r.role_title,
+    -- Conform the free-text job title to a role_id by joining stg_roles on the name. This is the
+    -- same idiom int_assessment_attempts_with_account already uses to turn a raw skill_name string
+    -- into skill_id: the source system only ever gives you descriptive text, so you conform it
+    -- ONCE, upstream, rather than at every point of use.
+    --
+    -- Deliberately NOT done by adding a role_id column to the learners seed. The raw source really
+    -- does hand over a string, and pretending otherwise would hide the conformance step that is
+    -- the interesting part. role_title stays alongside role_id for exactly that reason -- the
+    -- source label and the conformed key sitting together is the denormalized-attribute-vs-FK
+    -- contrast the project already tells well with dim_content.skill_area.
+    ro.role_id,
+    r.team,
+    r.learner_status
+from ranked r
+left join {{ ref('stg_roles') }} ro
+    on r.role_title = ro.role_name
+where r.rn = 1
