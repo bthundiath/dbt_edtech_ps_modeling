@@ -77,6 +77,11 @@ select
     seats_licensed,
     days_to_renewal,
 
+    -- Marks each account's closing snapshot within its month. Carries the semi-additive
+    -- semantics that used to live in the semantic layer as a declarative property; see
+    -- int_account_health_base for why it moved into the data.
+    is_month_end,
+
     -- The health score the 'v2' literal had been promising for two commits without ever computing.
     -- Weights are a business judgement, not a fact, which is exactly why the components above are
     -- stored as raw columns: the score can be re-weighted or replaced without a backfill, and
