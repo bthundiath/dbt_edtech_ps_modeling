@@ -1,0 +1,13 @@
+role_id,role_name_desc,role_family_desc,role_level_cd,_loaded_at
+R01,Cloud Engineer,Cloud & Infrastructure,IC,2026-08-06 05:00:00
+R02,Instructional Designer,Learning & Development,IC,2026-08-06 05:00:00
+R03,Data Analyst,Data & Analytics,IC,2026-08-06 05:00:00
+R04,Platform Engineer,Cloud & Infrastructure,IC,2026-08-06 05:00:00
+R05,QA Engineer,Quality Engineering,IC,2026-08-06 05:00:00
+R06,Security Analyst,Security,IC,2026-08-06 05:00:00
+R07,Cloud Architect,Cloud & Infrastructure,Senior,2026-08-06 05:00:00
+R08,Data Engineer,Data & Analytics,IC,2026-08-06 05:00:00
+R09,Instructor,Learning & Development,Senior,2026-08-06 05:00:00
+R10,Administrator,Platform Operations,Manager,2026-08-06 05:00:00
+R11,Retail Analyst,Data & Analytics,IC,2026-08-06 05:00:00
+R12,Store Ops Manager,Operations,Manager,2026-08-06 05:00:00
