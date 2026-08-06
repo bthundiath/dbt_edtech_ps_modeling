@@ -2,15 +2,40 @@ version: 2
 
 models:
   - name: dim_account
+    description: "Grain: one row per account version (SCD Type 2)."
     columns:
       - name: account_sk
+        data_type: text
+        description: Surrogate key, md5(account_id, version_number).
         tests: [not_null, unique]
+      - name: account_id
+        data_type: integer
+        description: Durable business key. Use this, not account_sk, to partition windows.
+      - name: account_name
+        data_type: text
+      - name: business_unit
+        data_type: text
+      - name: industry
+        data_type: text
+      - name: account_tier
+        data_type: text
+        description: Starter / Professional / Enterprise.
+      - name: effective_start_date
+        data_type: timestamp
+      - name: effective_end_date
+        data_type: timestamp
+        description: 9999-12-31 for the current version.
+      - name: is_current
+        data_type: boolean
 
   - name: dim_learner
     columns:
       - name: learner_id
+        data_type: text
         tests: [not_null, unique]
       - name: role_id
+        data_type: text
+        description: Conformed FK to dim_role, resolved from role_title upstream.
         # not_null here is a coverage assertion on the role catalogue, not on the learners feed:
         # it fails the moment a job title appears in raw_learners that raw_roles doesn't cover,
         # which is exactly when the conformance join has silently started dropping learners out
@@ -21,34 +46,73 @@ models:
               arguments:
                 to: ref('dim_role')
                 field: role_id
+      - name: account_id
+        data_type: integer
+      - name: role_title
+        data_type: text
+        description: The source system's free-text job title, kept for traceability.
+      - name: team
+        data_type: text
+      - name: learner_status
+        data_type: text
+        description: Active / Inactive.
 
   - name: dim_content
     columns:
       - name: content_id
+        data_type: text
         tests: [not_null, unique]
+      - name: content_name
+        data_type: text
+      - name: content_type
+        data_type: text
+        description: Course / Learning Path / Lab / Sandbox.
+      - name: product_line
+        data_type: text
+        description: Cloud Ready / SecureReady / AI Academy / AI Sandbox / Core.
+      - name: skill_area
+        data_type: text
+        description: >
+          Free text, deliberately NOT a conformed FK to dim_skill -- kept as the
+          denormalised-attribute counterpart to dim_learner.role_id.
 
   - name: fct_learning_event
     columns:
       - name: event_id
+        data_type: text
         tests: [not_null, unique]
       - name: account_sk
+        data_type: text
         tests:
           - relationships:
               arguments:
                 to: ref('dim_account')
                 field: account_sk
       - name: learner_id
+        data_type: text
         tests:
           - relationships:
               arguments:
                 to: ref('dim_learner')
                 field: learner_id
       - name: content_id
+        data_type: text
         tests:
           - relationships:
               arguments:
                 to: ref('dim_content')
                 field: content_id
+      - name: event_type
+        data_type: text
+        description: start / progress / completion.
+      - name: event_ts
+        data_type: timestamp
+      - name: completion_pct
+        data_type: integer
+        description: Null on `start` events.
+      - name: minutes_viewed
+        data_type: integer
+        description: Minutes viewed IN THIS EVENT, not cumulative to date.
 
   - name: fct_subscription_snapshot
     columns:
@@ -141,14 +205,52 @@ models:
       group: learning
     columns:
       - name: account_sk
+        data_type: text
         tests: [not_null]
       - name: date_day
+        data_type: date
         tests: [not_null]
       - name: seats_licensed
+        data_type: integer
+        description: "Semi-additive: sums across accounts, never across days. See is_month_end."
         tests:
           - not_null:
               config:
                 where: "date_day >= (select min(effective_start_date) from {{ target.schema }}.dim_account)"
+      - name: seats_activated
+        data_type: integer
+        description: "Semi-additive, as seats_licensed."
+      - name: active_learners
+        data_type: bigint
+        description: Distinct learners active on this day.
+      - name: completions
+        data_type: bigint
+      - name: minutes_viewed
+        data_type: bigint
+        description: Fully additive. Pluralsight's consumption currency.
+      - name: active_learners_7d
+        data_type: bigint
+        description: Distinct learners active in the trailing 7 days. Not summable across days.
+      - name: completions_30d
+        data_type: numeric
+        description: Trailing 30-day completions, partitioned by account_id.
+      - name: minutes_viewed_7d
+        data_type: numeric
+      - name: minutes_viewed_30d
+        data_type: numeric
+      - name: days_to_renewal
+        data_type: integer
+      - name: is_month_end
+        data_type: boolean
+        description: >
+          True on each account's closing snapshot within its month. Carries the semi-additive
+          semantics a serving layer without a non_additive_dimension concept cannot declare:
+          sum(seats_licensed) filtered to this flag is correct at month grain, where an
+          unfiltered sum is ~31x too high.
+      - name: health_score
+        data_type: numeric
+      - name: health_score_version
+        data_type: text
     tests:
       # This mart is DEFINED by account x day, and had no test on that grain -- while
       # fct_subscription_snapshot, one grain up, did. The dense spine makes a duplicate here far
@@ -161,7 +263,12 @@ models:
   - name: dim_skill
     columns:
       - name: skill_id
+        data_type: text
         tests: [not_null, unique]
+      - name: skill_name
+        data_type: text
+      - name: skill_area
+        data_type: text
 
   - name: skill_framework_map
     columns:
@@ -234,9 +341,16 @@ models:
       group: learning
     columns:
       - name: role_id
+        data_type: text
         tests: [not_null, unique]
       - name: role_name
+        data_type: text
         tests: [not_null, unique]
+      - name: role_family
+        data_type: text
+      - name: role_level
+        data_type: text
+        description: IC / Senior / Manager.
 
   - name: role_skill_map
     description: >
@@ -361,10 +475,13 @@ models:
       group: learning
     columns:
       - name: seat_assignment_id
+        data_type: text
         tests: [not_null, unique]
       - name: assigned_at
+        data_type: date
         tests: [not_null]
       - name: account_sk
+        data_type: text
         tests:
           - not_null
           - relationships:
@@ -372,19 +489,53 @@ models:
                 to: ref('dim_account')
                 field: account_sk
       - name: learner_id
+        data_type: text
         tests:
           - relationships:
               arguments:
                 to: ref('dim_learner')
                 field: learner_id
       - name: contract_id
+        data_type: text
         tests:
           - relationships:
               arguments:
                 to: ref('dim_contract')
                 field: contract_id
       - name: seat_type
+        data_type: text
         tests:
           - accepted_values:
               arguments:
                 values: ['Standard', 'Admin']
+      - name: first_login_at
+        data_type: date
+        description: Null means the seat was paid for and never used.
+      - name: first_content_at
+        data_type: timestamp
+        description: Derived from the event stream, bounded by the seat's own window.
+      - name: first_completion_at
+        data_type: timestamp
+      - name: deactivated_at
+        data_type: date
+      - name: days_to_first_login
+        data_type: integer
+      - name: days_login_to_first_content
+        data_type: integer
+      - name: days_to_first_completion
+        data_type: integer
+      - name: events_ct
+        data_type: bigint
+      - name: minutes_viewed
+        data_type: bigint
+      - name: is_activated
+        data_type: boolean
+        description: Ever logged in, whether or not the seat is still active.
+      - name: is_engaged
+        data_type: boolean
+        description: Ever consumed content.
+      - name: is_active_seat
+        data_type: boolean
+      - name: is_never_used
+        data_type: boolean
+        description: Assigned, never logged into, still active. The renewal-risk row.
