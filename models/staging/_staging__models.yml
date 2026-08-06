@@ -24,6 +24,9 @@ models:
         tests: [not_null, unique]
       - name: learner_id
         tests: [not_null]
+      - name: minutes_viewed
+        # not_null is meaningful only because `start` events carry 0 rather than blank
+        tests: [not_null]
 
   - name: stg_learners
     columns:
@@ -90,3 +93,47 @@ models:
           - accepted_values:
               arguments:
                 values: ['registered', 'attended', 'clicked', 'converted']
+
+  - name: stg_roles
+    columns:
+      - name: role_id
+        tests: [not_null, unique]
+      - name: role_name
+        # unique is load-bearing, not decorative: int_learners_type1 resolves role_title -> role_id
+        # by joining on this name. A duplicate role_name would fan out every learner row and break
+        # dim_learner's `unique learner_id` test in a way that looks nothing like its cause.
+        tests: [not_null, unique]
+
+  - name: stg_role_skill_map
+    columns:
+      - name: role_id
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_roles')
+                field: role_id
+      - name: skill_id
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_skills')
+                field: skill_id
+      - name: target_proficiency
+        tests: [not_null]
+    tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [role_id, skill_id]
+
+  - name: stg_seat_assignments
+    columns:
+      - name: seat_assignment_id
+        tests: [not_null, unique]
+      - name: learner_id
+        # deliberately NOT unique: a learner can hold several seats over time. L1002's seat at
+        # account 1001 is deactivated when they move and a new one is opened at account 1002.
+        tests: [not_null]
+      - name: assigned_at
+        tests: [not_null]

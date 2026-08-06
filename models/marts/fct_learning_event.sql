@@ -14,7 +14,8 @@ select
     account_sk,
     event_type,
     event_ts,
-    completion_pct
+    completion_pct,
+    minutes_viewed
 from {{ ref('int_learning_events_with_account') }}
 
 {% if is_incremental() %}
