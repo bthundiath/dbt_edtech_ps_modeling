@@ -1,0 +1,4 @@
+# Host-side dependencies for cube/generate.py. NOT installed into the Cube container --
+# Cube boots from the plain YAML in model/, with no Python dependency at runtime.
+cube_dbt>=0.6.0
+jinja2>=3.1

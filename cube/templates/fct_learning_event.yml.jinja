@@ -1,0 +1,46 @@
+cubes:
+  - {{ dbt.model('fct_learning_event').as_cube() }}
+
+    dimensions:
+      {{ dbt.model('fct_learning_event').as_dimensions(skip=['minutes_viewed', 'completion_pct']) }}
+
+    joins:
+      - name: dim_account
+        sql: "{CUBE}.account_sk = {dim_account}.account_sk"
+        relationship: many_to_one
+      - name: dim_learner
+        sql: "{CUBE}.learner_id = {dim_learner}.learner_id"
+        relationship: many_to_one
+      - name: dim_content
+        sql: "{CUBE}.content_id = {dim_content}.content_id"
+        relationship: many_to_one
+
+    measures:
+      - name: events
+        sql: event_id
+        type: count
+
+      - name: minutes_viewed
+        sql: minutes_viewed
+        type: sum
+
+      - name: completions
+        sql: event_id
+        type: count
+        filters:
+          - sql: "{CUBE}.event_type = 'completion'"
+
+      # Worth pausing on. This is a correct distinct count over ANY time window, because it
+      # runs against the raw event grain -- Cube pushes count(distinct learner_id) down to the
+      # warehouse over whatever range you ask for.
+      #
+      # The same question could NOT be answered from fct_account_health_daily, where
+      # active_learners is already a per-day distinct count and re-aggregating it across days
+      # double-counts anyone active twice. That was exactly why the MetricFlow cumulative metric
+      # could handle completions but not active learners. Querying the transaction fact instead
+      # of the pre-aggregated snapshot dissolves the problem.
+      - name: active_learners
+        title: Active Learners
+        description: Distinct learners over the selected period. Correct at any grain.
+        sql: learner_id
+        type: count_distinct

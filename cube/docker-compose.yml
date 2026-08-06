@@ -1,0 +1,24 @@
+# Cube Core (Apache 2.0) in front of the same Postgres dbt builds into.
+#
+# Nothing about the dbt project changes to accommodate this: Cube reads the marts in
+# `analytics` as a plain data source, and reads dbt's own manifest.json to generate its
+# cubes and dimensions rather than having them hand-copied.
+#
+# Ports:
+#   4000   REST + GraphQL + the dev playground
+#   15432  SQL API, Postgres wire protocol -- this is the port Tableau or any BI tool
+#          connects to. It speaks Postgres, so `psql` is a perfectly good stand-in for
+#          proving the BI path works without installing Tableau.
+services:
+  cube:
+    image: cubejs/cube:latest
+    container_name: cube_edtech_ps
+    ports:
+      - "4000:4000"
+      - "15432:15432"
+    env_file: .env
+    volumes:
+      # Plain generated YAML -- no Python, no vendored packages, no dependency on dbt's
+      # target/ existing at container start. `python cube/generate.py` produces this from
+      # dbt's manifest on the host; see generate.py for why generation is not done in-container.
+      - ./model:/cube/conf/model
