@@ -191,7 +191,7 @@ Each of these is real and absent by choice. Being able to say what it would take
 | **Renewal / NRR** | `fct_renewal_opportunity` as an accumulating snapshot (`window_opens → forecast → closed_won/lost`) — the textbook use of the pattern, which this project demonstrates on learning progress instead. Then an ARR bridge: new + expansion − contraction − churn → NRR. |
 | **Product-line entitlement** | A `contract_product_map` bridge (a contract buys several SKUs). Makes A7 answerable and lets account health be reported *per product line*. |
 | **Content hierarchy** | `content_path_map` as a self-referencing bridge on `dim_content` plus a `with recursive` flattener. Cheap — the seeds already hold 6 Learning Paths and 19 children. Requires deciding one double-counting rule first: the event stream already records events directly *on* paths (e1 on C101, e7 on C104, …), so rolling child minutes up to the path double-counts unless exactly one level is chosen. |
-| **`dim_date`** | A generated calendar with fiscal periods, role-played three ways into `fct_content_progress`. `metricflow_time_spine` is not this — it's a MetricFlow prerequisite. |
+| **`dim_date`** | A generated calendar with fiscal periods, role-played three ways into `fct_content_progress`. `date_spine` is not this — it is a bare calendar for densifying grains. |
 | **Certification, ILT, B2C** | New source domains; each is a straightforward transaction or factless fact. B2C is the structural one — everything here is account-anchored, and individual plans need either an `account_type` discriminator or a conformed `dim_customer` above `dim_account`. |
 | **`fct_role_assignment`** | Cut deliberately, not deferred. A single current role is an *attribute*, and `dim_learner` is a Type 1 dimension whose job is holding current attributes. It only becomes a fact if learners hold several roles concurrently with assignment history — and then it should be built as a **factless** fact, which this project would otherwise still be missing. |
 | **`content_skill_map`** | Cut deliberately. It would be the third *unweighted* many-to-many bridge and adds no pattern the project doesn't already show. One weighted bridge earns its place; `role_skill_map` is the one, because the readiness fact depends on the weight. |
@@ -249,6 +249,12 @@ what changed in response to the findings above; the matrix before and after is i
   31×. Fixed with MetricFlow's `non_additive_dimension` (`window_choice: max`), where
   `window_groupings: [account]` is load-bearing: without it MetricFlow takes a single global max
   date and sums only that day.
+
+  **Second chapter.** MetricFlow was later retired in favour of Cube Core, which has no
+  equivalent declaration. The semantics had to move out of the semantic layer and into the data:
+  `int_account_health_base` now marks each account's closing snapshot with `is_month_end`, and
+  Cube sums `seats_licensed` filtered to that flag. Same answer — 665 — reached by modelling
+  rather than declaring. See [semantic-context-layer.md](semantic-context-layer.md).
 - **The incremental config on `fct_account_health_daily` bought nothing and blocked late-arriving
   data.** Replaced with a genuine **lookback**: read 58 days back, emit from 29 days back, let
   merge rewrite in place. A rolling window and a forward-only watermark are contradictory — the

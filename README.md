@@ -13,7 +13,7 @@ no readiness/skills-gap fact, two rolling-window columns that weren't rolling, s
 across days, and a null-unsafe SCD2. That pass added the **seats sold → seats assigned → learners
 assessed → role readiness → account health** spine and the governance around it.
 
-**44 models · 146 tests · 15 seeds · 1 snapshot · 1 semantic model with 6 metrics and a saved query**
+**44 models · 146 tests · 15 seeds · 1 snapshot · Cube Core serving 9 cubes and 29 measures**
 
 ## Where things are
 
@@ -25,7 +25,8 @@ This README is orientation only. The reasoning lives in `docs/`:
 | **[docs/pluralsight-fidelity-review.md](docs/pluralsight-fidelity-review.md)** | The review against Pluralsight's real business: every finding, which defects were real, what was fixed and how, and what was descoped on purpose with a one-line answer each. Start here if you only read one. |
 | **[docs/patterns.md](docs/patterns.md)** | Why each modelling pattern is here and what it contrasts with — SCD2 vs. Type 1, `dbt snapshot` vs. hand-rolled, accumulating vs. periodic, three different incremental watermarks, weighted vs. unweighted bridges. |
 | **[docs/build-notes.md](docs/build-notes.md)** | Deviations from the source doc, and the gotchas that cost real time (no `dbt_utils`, the `::date` SCD2 join rule and its three exceptions, `ref()` not rendering inside a test `where`). |
-| **[docs/semantic-context-layer.md](docs/semantic-context-layer.md)** | Separate note: serving consistent metrics to Tableau and to AI agents without maintaining two definitions. |
+| **[docs/semantic-context-layer.md](docs/semantic-context-layer.md)** | Why the semantic layer is Cube Core and not dbt Cloud or Snowflake semantic views — including two claims in the original recommendation that turned out to be wrong, and what retiring MetricFlow cost. |
+| **[cube/README.md](cube/README.md)** | Running Cube: generation from dbt's manifest, the SQL API for BI, the MCP shim for agents, and the things that cost time getting there. |
 
 ## Environment
 
@@ -41,6 +42,11 @@ dbt seed          # loads seeds/*.csv into pluralsight_raw.*
 dbt run           # builds staging -> intermediate -> marts (44 models)
 dbt test          # 146 tests, all passing (generic + 5 singular + 4 unit tests)
 dbt source freshness
+
+# the serving layer -- see cube/README.md
+dbt parse                        # produces target/manifest.json
+python cube/generate.py          # manifest -> cube/model/*.yml
+cd cube && docker compose up -d  # SQL API on :15432, REST/playground on :4000
 ```
 
 Two Windows-specific notes worth knowing before you debug them yourself:
@@ -49,10 +55,10 @@ Two Windows-specific notes worth knowing before you debug them yourself:
   which takes every staging and intermediate view built on that seed with it. A following
   `dbt run --select <one_model>` then fails with "relation does not exist" and looks like a bug in
   the model. It isn't — just run `dbt run` unscoped after any `--full-refresh` seed.
-- **`mf` (the MetricFlow CLI) crashes under Git Bash** with
-  `TypeError: cannot use a string pattern on a bytes-like object` — a colorama/Windows terminal
-  bug, not a MetricFlow one. Run it from PowerShell instead, with
-  `$env:DBT_PROFILES_DIR = "C:\Users\<you>\.dbt"`.
+- **The semantic layer is Cube Core, not MetricFlow.** `dbt parse`, then
+  `python cube/generate.py`, then `docker compose up` in `cube/` — see
+  [cube/README.md](cube/README.md). MetricFlow was retired; why, and what it cost, is in
+  [docs/semantic-context-layer.md](docs/semantic-context-layer.md).
 
 Run seed/run/test **in that order**, not `dbt build`. The seeds happen to populate the same
 tables the staging models read via `source()`, and dbt's DAG doesn't know a seed feeds a
