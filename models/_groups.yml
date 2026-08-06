@@ -1,0 +1,19 @@
+version: 2
+
+# Groups exist to make "who owns this and who may build on it" a property of the DAG rather than
+# tribal knowledge. Applied here to the readiness spine only -- as a demonstrated standard on one
+# coherent subgraph, not a project-wide sweep that would say nothing about judgement.
+#
+# The useful half is `access`, not the group itself. The intermediate models in this group are
+# marked `private`, which means dbt REFUSES a ref() from outside the group at parse time. That is
+# the difference between a naming convention and an enforced boundary: int_account_health_base is
+# an implementation detail of fct_account_health_daily, and nothing outside the learning domain
+# should be quietly building on its dense spine.
+groups:
+  - name: learning
+    owner:
+      name: Learning Analytics
+      description: >
+        Owns the seats-to-readiness spine: seat assignment, skill readiness, and account health.
+        Public models here are contracted or grain-tested; private ones are internal plumbing and
+        will change shape without notice.
